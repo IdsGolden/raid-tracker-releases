@@ -1,11 +1,13 @@
-# Raid Tracker ORBITAL
+# ORBITAL
 
 Application de bureau pour suivre tes raids Destiny 2, tes full clears et tes performances sur Windows 64 bits.
+
+<img src="orbital.png" width="104" alt="Logo ORBITAL">
 
 ## Installation
 
 1. Ouvre la [dernière version disponible](https://github.com/IdsGolden/raid-tracker-releases/releases/latest).
-2. Dans **Assets**, télécharge le fichier `Raid-Tracker-Setup-…exe`.
+2. Dans **Assets**, télécharge l’installateur Windows `.exe`.
 3. Ferme l’ancienne version, y compris dans la zone de notification, puis lance l’installateur.
 
 Les fichiers `latest.yml` et `.blockmap` servent aux mises à jour automatiques. Tu n’as pas besoin de les télécharger toi-même.
