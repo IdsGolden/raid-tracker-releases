@@ -1,2 +1,17 @@
-# raid-tracker-releases
-Raid Tracker ORBITAL • Installateurs et mises à jour pour Windows 64 bits.
+# Raid Tracker ORBITAL
+
+Application de bureau pour suivre tes raids Destiny 2, tes full clears et tes performances sur Windows 64 bits.
+
+## Installation
+
+1. Ouvre la [dernière version disponible](https://github.com/IdsGolden/raid-tracker-releases/releases/latest).
+2. Dans **Assets**, télécharge le fichier `Raid-Tracker-Setup-…exe`.
+3. Ferme l’ancienne version, y compris dans la zone de notification, puis lance l’installateur.
+
+Les fichiers `latest.yml` et `.blockmap` servent aux mises à jour automatiques. Tu n’as pas besoin de les télécharger toi-même.
+
+## Mises à jour
+
+À partir de la version 3.0.3, aucun compte GitHub ni jeton n’est nécessaire. Dans **Réglages → Application**, active les notifications au démarrage. Choisis **Mettre à jour** pour installer la nouvelle version ou **Plus tard** pour reporter au prochain lancement.
+
+Pour le suivi des activités, configure ton compte Destiny et ta propre clé Bungie dans **Réglages → Compte**. Ne publie jamais de clé ni de données personnelles dans les tickets.
