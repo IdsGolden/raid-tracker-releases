@@ -1,0 +1,135 @@
+name: ORBITAL 3.3.6 · Installation Windows
+on:
+  push:
+    branches: ['release/3.3.6-windows']
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    if: github.repository == 'IdsGolden/raid-tracker-releases' && github.actor == 'IdsGolden'
+    runs-on: windows-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 488eae7fc96b07649c52aa58631c18936ebd9fd8
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Vérifier les fichiers publics
+        shell: pwsh
+        run: |
+          function Confirm-File($path, $sha) {
+            if ((Get-FileHash $path -Algorithm SHA256).Hash -ne $sha) { throw "Contenu incorrect pour $path" }
+          }
+          $base = 'https://github.com/IdsGolden/raid-tracker-releases/releases/download'
+          Invoke-WebRequest "$base/v3.3.6-zip.1/ORBITAL-3.3.6-Windows-x64.zip" -OutFile orbital.zip
+          Confirm-File orbital.zip 'd1d67863673c513b4d9844b5f0112630c745c417dc86be2ec060c0e3039491fa'
+          7z x -ounpacked -bso0 orbital.zip
+          if ($LASTEXITCODE -ne 0) { throw 'Archive invalide' }
+          Confirm-File unpacked/resources/app.asar '2FD43180F9AE77555CD78E75F87CFAD8ED69F4B3D17F7AB26B40932CCBA536AF'
+          Confirm-File unpacked/ORBITAL.exe '5169313C984056E7AE62B214127A9FD073D2A3020CA4E12FADB71AD142867B24'
+          Invoke-WebRequest "$base/v3.3.5/ORBITAL-Setup-3.3.5.exe" -OutFile previous.exe
+          Confirm-File previous.exe '60498338cc58aeeaededb4398762cf881ed4844cd15a010b2e1d5dbd6c4a5386'
+      - name: Créer l’installateur et le manifeste electron-updater
+        shell: pwsh
+        run: |
+          @'
+          owner: IdsGolden
+          repo: raid-tracker-releases
+          provider: github
+          releaseType: release
+          updaterCacheDirName: raid-tracker-updater
+          '@ | Set-Content unpacked/resources/app-update.yml -Encoding utf8NoBOM
+          @'
+          {
+            "name": "raid-tracker",
+            "productName": "ORBITAL",
+            "version": "3.3.6",
+            "description": "Chrono de raid, full clears, overlay et clan pour Destiny 2",
+            "main": "main.js",
+            "author": "Raid Tracker",
+            "license": "UNLICENSED",
+            "private": true,
+            "devDependencies": {
+              "electron-builder": "26.18.0",
+              "semver": "7.8.6"
+            },
+            "build": {
+              "appId": "fr.raidtracker.app",
+              "productName": "ORBITAL",
+              "directories": {
+                "output": "dist"
+              },
+              "win": {
+                "target": "nsis",
+                "icon": "orbital.png"
+              },
+              "nsis": {
+                "oneClick": true,
+                "perMachine": false,
+                "deleteAppDataOnUninstall": false,
+                "shortcutName": "ORBITAL",
+                "runAfterFinish": true,
+                "allowToChangeInstallationDirectory": false
+              },
+              "publish": [
+                {
+                  "provider": "github",
+                  "releaseType": "release",
+                  "owner": "IdsGolden",
+                  "repo": "raid-tracker-releases"
+                }
+              ],
+              "artifactName": "ORBITAL-Setup-${version}.${ext}",
+              "electronVersion": "45.8.2"
+            },
+            "overrides": {
+              "semver@7": "$semver",
+              "tar@7": "8.1.10",
+              "minimatch@10": "11.0.18",
+              "minimatch@9": "11.0.18"
+            }
+          }
+          '@ | Set-Content package.json -Encoding utf8NoBOM
+          npm install --ignore-scripts --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { throw 'Installation des outils impossible' }
+          node node_modules/electron-builder/cli.js --win nsis --x64 --prepackaged unpacked --publish never
+          if ($LASTEXITCODE -ne 0) { throw 'Compilation NSIS impossible' }
+      - name: Tester la mise à niveau de 3.3.5 à 3.3.6 et le démarrage
+        shell: pwsh
+        run: |
+          foreach ($file in @('previous.exe', 'dist/ORBITAL-Setup-3.3.6.exe')) {
+            $process = Start-Process -FilePath (Resolve-Path $file).Path -ArgumentList '/S' -Wait -PassThru -WindowStyle Hidden
+            if ($process.ExitCode -ne 0) { throw "Échec de l’installation de $file" }
+          }
+          $apps = @(Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -File -Filter ORBITAL.exe)
+          if ($apps.Count -ne 1) { throw 'Installation absente ou en double' }
+          $dir = $apps[0].Directory.FullName
+          if ((Get-FileHash "$dir/resources/app.asar").Hash -ne '2FD43180F9AE77555CD78E75F87CFAD8ED69F4B3D17F7AB26B40932CCBA536AF') { throw 'Version installée incorrecte' }
+          if (!(Select-String -Quiet -Path "$dir/resources/app-update.yml" -Pattern 'repo: raid-tracker-releases')) { throw 'Source des mises à jour incorrecte' }
+          $app = Start-Process -FilePath $apps[0].FullName -PassThru -WindowStyle Hidden
+          try {
+            Start-Sleep -Seconds 10
+            $app.Refresh()
+            if ($app.HasExited -or !(Get-Process ORBITAL | Where-Object { $_.MainWindowTitle -eq 'ORBITAL' })) { throw 'Fenêtre ORBITAL non détectée' }
+          } finally {
+            if (!$app.HasExited) { $app.Kill($true) }
+          }
+      - name: Vérifier les fichiers et publier la mise à jour
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: IdsGolden/raid-tracker-releases
+        run: |
+          $latest = gh api repos/IdsGolden/raid-tracker-releases/releases/latest --jq .tag_name
+          if ($latest -eq 'v3.3.6') { exit 0 }
+          if ($latest -ne 'v3.3.5') { throw 'Vérifier la dernière version publique' }
+          $exe = 'ORBITAL-Setup-3.3.6.exe'
+          $manifest = Get-Content dist/latest.yml -Raw
+          $digest = [Convert]::ToBase64String([Security.Cryptography.SHA512]::HashData([IO.File]::ReadAllBytes((Resolve-Path "dist/$exe").Path)))
+          if (!$manifest.Contains($digest) -or !$manifest.Contains($exe) -or !$manifest.Contains('version: 3.3.6') -or (Get-Item "dist/$exe.blockmap").Length -lt 1000) { throw 'Manifeste incorrect' }
+          gh release create v3.3.6 "dist/$exe" "dist/$exe.blockmap" dist/latest.yml --target main --title "ORBITAL 3.3.6" --notes "Profils RaidHub intégrés, inspection des clears et badges combinés comme Trio Flawless. Utilisez la mise à jour intégrée à ORBITAL ou lancez ORBITAL-Setup-3.3.6.exe sous Windows 64 bits."
